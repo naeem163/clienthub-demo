@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd \"\\\\\\\\wsl.localhost\\\\Ubuntu\\\\home\\\\naeem\\\\Projects\\\\email-crm-automation\")",
+      "Bash(npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --no-import-alias --yes)",
+      "Bash(wsl *)",
+      "PowerShell(wsl -d Ubuntu -- bash -c \"cd /home/naeem/Projects/email-crm-automation && npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --no-import-alias --yes\")",
+      "Bash(ls \"\\\\\\\\wsl.localhost\\\\Ubuntu\\\\home\\\\naeem\\\\Projects\\\\email-crm-automation\")",
+      "PowerShell(wsl bash -c \"cd ~/Projects/email-crm-automation && npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --no-import-alias --yes\" 2>&1)",
+      "Read(//c/Users/naeem/projects/email-crm-automation/**)",
+      "Bash(npm run *)",
+      "Bash(wait)"
+    ]
+  }
+}
