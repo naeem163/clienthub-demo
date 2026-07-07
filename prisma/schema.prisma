@@ -13,10 +13,252 @@ model User {
   emailVerified DateTime?
   image         String?
   password      String?
+  // Agency staff flag: super-admins run the /admin console and can create
+  // client orgs + invites. Regular users only reach their own org(s).
+  isSuperAdmin  Boolean   @default(false)
   accounts      Account[]
   sessions      Session[]
+  memberships   Membership[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+}
+
+model Invitation {
+  id             String       @id @default(cuid())
+  organizationId String
+  email          String
+  role           Role         @default(OWNER)
+  token          String       @unique
+  acceptedAt     DateTime?
+  expiresAt      DateTime
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}
+
+// ─────────────────────────────────────────────────────────────
+// CRM spine — every business row is scoped to an Organization.
+// A user reaches data only through a Membership in that org.
+// ─────────────────────────────────────────────────────────────
+
+model Organization {
+  id          String       @id @default(cuid())
+  name           String
+  slug           String       @unique
+  industry       Industry     @default(GENERIC)
+  googleReviewUrl String?
+  memberships Membership[]
+  contacts    Contact[]
+  leads       Lead[]
+  jobs        Job[]
+  activities  Activity[]
+  auditLogs   AuditLog[]
+  automations Automation[]
+  automationRuns AutomationRun[]
+  invitations Invitation[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           Role         @default(AGENT)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model Contact {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  email          String?
+  phone          String?
+  notes          String?
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leads          Lead[]
+  jobs           Job[]
+  activities     Activity[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+model Lead {
+  id             String       @id @default(cuid())
+  organizationId String
+  contactId      String?
+  title          String
+  source         String?
+  status         LeadStatus   @default(NEW)
+  valuePence     Int          @default(0)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  jobs           Job[]
+  activities     Activity[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, status])
+}
+
+model Job {
+  id             String       @id @default(cuid())
+  organizationId String
+  contactId      String?
+  leadId         String?
+  title          String
+  status         JobStatus    @default(SCHEDULED)
+  scheduledAt    DateTime?
+  valuePence     Int          @default(0)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  lead           Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  activities     Activity[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, status])
+}
+
+model Activity {
+  id             String       @id @default(cuid())
+  organizationId String
+  contactId      String?
+  leadId         String?
+  jobId          String?
+  type           ActivityType
+  body           String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contact        Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  lead           Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  job            Job?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  actorUserId    String?
+  action         String
+  entity         String
+  entityId       String?
+  metadata       String?
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────
+// Automation engine — rules fire on CRM events; a handler (where a coding-agent
+// does the drafting / triage / chasing) executes and logs an AutomationRun.
+// ─────────────────────────────────────────────────────────────
+
+model Automation {
+  id             String          @id @default(cuid())
+  organizationId String
+  key            AutomationKey
+  name           String
+  enabled        Boolean         @default(true)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  runs           AutomationRun[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([organizationId, key])
+  @@index([organizationId])
+}
+
+model AutomationRun {
+  id             String          @id @default(cuid())
+  organizationId String
+  automationId   String
+  trigger        AutomationEvent
+  status         RunStatus       @default(SUCCESS)
+  summary        String
+  output         String?
+  contactId      String?
+  leadId         String?
+  jobId          String?
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  automation     Automation      @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime        @default(now())
+
+  @@index([organizationId, createdAt])
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  AGENT
+}
+
+enum Industry {
+  GENERIC
+  DENTAL
+  TRADES
+  RECRUITMENT
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  WON
+  LOST
+}
+
+enum JobStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ActivityType {
+  NOTE
+  CALL
+  EMAIL
+  SMS
+  SYSTEM
+}
+
+enum AutomationKey {
+  MISSED_CALL_CAPTURE
+  NO_SHOW_RECOVERY
+  APPOINTMENT_REMINDER
+  LEAD_FOLLOW_UP
+  NEW_LEAD_WELCOME
+  BOOKING_CONFIRMATION
+  REVIEW_REQUEST
+}
+
+enum AutomationEvent {
+  LEAD_CREATED
+  LEAD_STATUS_CHANGED
+  JOB_CREATED
+  JOB_NO_SHOW
+  JOB_COMPLETED
+  MISSED_CALL
+  BOOKING_RECEIVED
+}
+
+enum RunStatus {
+  SUCCESS
+  SKIPPED
+  FAILED
 }
 
 model Account {
