@@ -14,6 +14,10 @@ declare module 'next-auth' {
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
+  // NextAuth v5 requires the JWT strategy to use the Credentials provider — the
+  // database-session lookup can't resolve a credentials login, so without this
+  // the session comes back null and the user is bounced back to /auth/login.
+  session: { strategy: 'jwt' },
   providers: [
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID,
@@ -39,8 +43,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    session({ session, user }) {
-      session.user.id = user.id
+    // Persist the user id into the token at sign-in...
+    jwt({ token, user }) {
+      if (user) token.id = user.id
+      return token
+    },
+    // ...then expose it on the session for the app (dal.ts reads session.user.id).
+    session({ session, token }) {
+      if (token.id) session.user.id = token.id as string
       return session
     },
   },
