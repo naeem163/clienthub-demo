@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 
 export default function CTA() {
@@ -14,7 +15,12 @@ export default function CTA() {
           Join thousands of teams already using our platform to work smarter.
         </p>
         <div className="mt-8">
-          <Button size="lg" className="bg-primary text-white hover:bg-primary/90">
+          <Button
+            size="lg"
+            nativeButton={false}
+            className="bg-primary text-white hover:bg-primary/90"
+            render={<Link href="/auth/signup" />}
+          >
             Get Started Free
           </Button>
         </div>
